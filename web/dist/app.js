@@ -155,7 +155,9 @@
     personal: "linkman.library.v1",
     daily: "linkman.daily.v1",
   };
-  const androidLibraries = new Map();
+  const MODE = "linkman.mode.v1", LOCK = "linkman.pin.v1";
+  const listStyleKey = "linkman.list-style.v1";
+  const androidRecords = new Map();
   let libraryStore;
   if (window.Capacitor?.getPlatform?.() === "android") {
     try {
@@ -167,10 +169,10 @@
           const database = open.result;
           const transaction = database.transaction("libraries");
           const table = transaction.objectStore("libraries");
-          for (const mode of Object.keys(libraries)) {
-            const get = table.get(mode);
+          for (const key of [...Object.keys(libraries), MODE, LOCK, listStyleKey]) {
+            const get = table.get(key);
             get.onsuccess = () => {
-              if (get.result !== undefined) androidLibraries.set(mode, get.result);
+              if (get.result !== undefined) androidRecords.set(key, get.result);
             };
           }
           transaction.oncomplete = () => resolve(database);
@@ -185,8 +187,6 @@
       return;
     }
   }
-  const MODE = "linkman.mode.v1",
-    LOCK = "linkman.pin.v1";
   function originalDailyLibrary() {
     const categories = [
       { id: "routine", parentId: "", name: "생활", icon: "weather", color: 3 },
@@ -370,6 +370,7 @@
     };
   }
   function read(key, fallback) {
+    if (androidRecords.has(key)) return androidRecords.get(key) ?? fallback;
     try {
       return JSON.parse(localStorage.getItem(key)) ?? fallback;
     } catch {
@@ -377,6 +378,7 @@
     }
   }
   function savedMode() {
+    if (androidRecords.has(MODE)) return androidRecords.get(MODE) === "personal" ? "personal" : "daily";
     try {
       const value = localStorage.getItem(MODE);
       if (value === null || JSON.parse(value) === "personal") return "personal";
@@ -386,7 +388,7 @@
     return "daily";
   }
   function loadLibrary(mode) {
-    const saved = androidLibraries.get(mode) ?? read(libraries[mode], null);
+    const saved = androidRecords.get(mode) ?? read(libraries[mode], null);
     if (mode === "daily") return loadDailyLibrary(saved);
     if (!saved) return { version: 2, links: sample, categories: initialCats };
     if (saved.version === 2) return saved;
@@ -531,6 +533,22 @@
     clearTimeout(timer);
     timer = setTimeout(() => notice.classList.remove("show"), 2100);
   }
+  async function persistRecord(key, value, legacyKey = key) {
+    if (!libraryStore) {
+      if (value === null) localStorage.removeItem(legacyKey);
+      else localStorage.setItem(legacyKey, JSON.stringify(value));
+      return;
+    }
+    await new Promise((resolve, reject) => {
+      const transaction = libraryStore.transaction("libraries", "readwrite", { durability: "strict" });
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore("libraries").put(value, key);
+    });
+    // A stored null marks an explicitly removed preference, even if legacy cleanup fails.
+    androidRecords.set(key, value);
+    try { localStorage.removeItem(legacyKey); } catch { /* The committed value takes precedence. */ }
+  }
   let savingLibrary = false;
   async function save(next) {
     if (savingLibrary || syncStoredMode()) return false;
@@ -538,26 +556,9 @@
     const previousView = view;
     savingLibrary = true;
     try {
-      if (libraryStore) {
-        document.getElementById("device").inert = true;
-        // Wait for the WebView to commit to disk before showing the saved link.
-        await new Promise((resolve, reject) => {
-          const transaction = libraryStore.transaction("libraries", "readwrite", { durability: "strict" });
-          transaction.oncomplete = resolve;
-          transaction.onabort = () => reject(transaction.error);
-          transaction.objectStore("libraries").put(next, targetMode);
-        });
-        androidLibraries.set(targetMode, next);
-        // The old Web Storage copy may contain links the user just deleted.
-        try {
-          localStorage.removeItem(libraries[targetMode]);
-        } catch {
-          // IndexedDB is already the authoritative copy for this library.
-        }
-        if (mode !== targetMode) return false;
-      } else {
-        localStorage.setItem(libraries[mode], JSON.stringify(next));
-      }
+      if (libraryStore) document.getElementById("device").inert = true;
+      await persistRecord(targetMode, next, libraries[targetMode]);
+      if (mode !== targetMode) return false;
       if (db.categories !== next.categories)
         tree = indexCategories(next.categories);
       db = next;
@@ -736,7 +737,6 @@
   function settingRow(action, icon, title, sub, end) {
     return `<button class="setting" data-act="${action}">${ico(icon)}<span class="setting-text">${title}<small>${sub}</small></span><span class="setting-end">${end}</span></button>`;
   }
-  const listStyleKey = "linkman.list-style.v1";
   const listChoices = {
     size: { small: "작게", normal: "기본", large: "크게" },
     spacing: { compact: "촘촘하게", normal: "기본", roomy: "여유롭게" },
@@ -1361,7 +1361,7 @@
           const salt = binToHex(crypto.getRandomValues(new Uint8Array(16)));
           const next = { salt, hash: await pinDigest(code, salt) };
           if (pinFlow !== p) return;
-          localStorage.setItem(LOCK, JSON.stringify(next));
+          await persistRecord(LOCK, next);
           credential = next;
           pinFlow = null;
           go("settings");
@@ -1375,10 +1375,10 @@
         if (hash !== currentCredential.hash) {
           p.error = "비밀번호가 맞지 않아요.";
         } else if (p.mode === "personal") {
-          if (!persistMode("personal")) go("home");
+          if (!(await persistMode("personal"))) go("home");
           return;
         } else if (p.mode === "disable") {
-          localStorage.removeItem(LOCK);
+          await persistRecord(LOCK, null);
           credential = null;
           pinFlow = null;
           go("settings");
@@ -1440,9 +1440,9 @@
     activateMode(next);
     return true;
   }
-  function persistMode(next) {
+  async function persistMode(next) {
     try {
-      localStorage.setItem(MODE, JSON.stringify(next));
+      await persistRecord(MODE, next);
     } catch {
       message("보기 설정을 저장하지 못했어요. 저장 공간을 확인해 주세요.");
       return false;
@@ -1808,11 +1808,10 @@
       if (!Object.hasOwn(listChoices[kind], value)) return;
       try {
         const next = {
-          size: document.documentElement.dataset.size,
-          spacing: document.documentElement.dataset.spacing,
-          [kind]: value,
+          size: app.querySelector('[name="list-size"]:checked').value,
+          spacing: app.querySelector('[name="list-spacing"]:checked').value,
         };
-        localStorage.setItem(listStyleKey, JSON.stringify(next));
+        await persistRecord(listStyleKey, next);
       } catch {
         message("목록 설정을 저장하지 못했어요.");
       }
