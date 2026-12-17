@@ -1,0 +1,18 @@
+{
+  "name": "linkman-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "preview": "python3 -m http.server 54746 --bind 127.0.0.1 --directory dist",
+    "native:add:ios": "cap add ios",
+    "native:add:android": "cap add android",
+    "native:sync": "cap sync"
+  },
+  "engines": {"node": ">=24"},
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {"@capacitor/cli": "9.2.0"}
+}

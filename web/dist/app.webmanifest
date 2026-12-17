@@ -1,0 +1,32 @@
+{
+  "name": "링크맨",
+  "short_name": "링크맨",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff7d5",
+  "theme_color": "#fff0b3",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "share_target": {
+    "action": "./receive-share",
+    "method": "POST",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    },
+    "enctype": "multipart/form-data"
+  }
+}

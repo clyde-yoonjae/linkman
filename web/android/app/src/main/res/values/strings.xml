@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">링크맨</string>
+    <string name="title_activity_main">링크맨</string>
+    <string name="package_name">app.linkman.preview</string>
+    <string name="custom_url_scheme">app.linkman.preview</string>
+</resources>
