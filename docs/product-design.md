@@ -18,6 +18,8 @@
 - 카테고리 트리에서 화살표는 하위 폴더를 펼치거나 접고, 이름을 누르면 해당 카테고리의 상세 화면이 열린다. 부모 폴더에서는 하위 폴더의 링크까지 함께 보여 준다. 링크를 추가할 때는 열어 둔 폴더를 기본값으로 사용한다.
 - 메인 색은 옅은 버터 노랑이다. 링크맨 로고는 비상구 표지처럼 달리는 사람의 머리를 URL의 체인 고리 두 개로 표현한다.
 
+설정의 ‘링크 목록’에서 글씨 크기와 목록 간격을 각각 세 단계로 바꿀 수 있다. 미리보기와 Home·폴더·검색 결과에 같은 값이 적용되며 개인 공간과 일상 공간에서 함께 사용한다.
+
 ## 링크와 폴더를 만드는 위치
 
 | 시작한 화면 | 링크 추가 시 저장 위치 | 새 폴더의 상위 위치 |
@@ -37,7 +39,7 @@
 
 출시용 공유 수신은 iOS Share Extension과 Android 공유 인텐트로 연결할 예정이다. 생체인증도 운영체제의 인증 창과 연결하는 작업이 남아 있다. 웹 시안에서는 4자리 PIN 흐름을 사용할 수 있고 생체인증 화면은 미리보기로 확인할 수 있다.
 
-로컬에서 시안을 열려면 `web`에서 `npm run preview`를 실행한다. 네이티브 프로젝트를 처음 만들 때는 Node.js 24 이상에서 `npm ci` 후 `npm run native:add:ios` 또는 `npm run native:add:android`를 실행한다. 화면 변경 후에는 `npm run native:sync`로 각 앱에 반영한다. 시안용 앱 식별자는 `app.linkman.preview`다.
+로컬에서 시안을 열려면 `web`에서 `npm run preview`를 실행한다. 네이티브 프로젝트는 `web/android`와 `web/ios`에 있다. 새 체크아웃에서는 `web`에서 Node.js 24 이상으로 `npm ci`와 `npm run native:sync`를 차례로 실행한다. 이후 화면을 변경하면 다시 `npm run native:sync`를 실행한다. Android는 `web/android`에서 `./gradlew :app:assembleDebug`로 APK를 만든다. iPhone은 `web/ios/App/App.xcodeproj`를 Xcode로 열고 App 타깃에서 서명 팀과 연결된 기기를 선택한 뒤 실행한다. 시안용 앱 식별자는 `app.linkman.preview`다.
 
 ## 첫 버전의 사용 흐름 제안
 

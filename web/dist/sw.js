@@ -1,4 +1,4 @@
-const cacheName = "linkman-preview-v6";
+const cacheName = "linkman-preview-v7";
 const shell = [
   "./",
   "./index.html",
@@ -35,6 +35,7 @@ self.addEventListener("activate", (event) => {
       caches.delete("linkman-preview-v3"),
       caches.delete("linkman-preview-v4"),
       caches.delete("linkman-preview-v5"),
+      caches.delete("linkman-preview-v6"),
       self.clients.claim(),
     ]),
   );

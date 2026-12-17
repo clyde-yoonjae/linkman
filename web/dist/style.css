@@ -394,7 +394,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 13px 0;
+  padding: var(--list-padding, 13px) 0;
   border-bottom: 1px solid var(--line);
 }
 .linkrow:last-child {
@@ -409,8 +409,8 @@ h3 {
   text-align: left;
 }
 .thumb {
-  height: 64px;
-  width: 66px;
+  height: var(--list-thumb, 64px);
+  width: var(--list-thumb, 66px);
   flex: none;
   border-radius: 12px;
   overflow: hidden;
@@ -423,7 +423,7 @@ h3 {
   gap: 4px;
 }
 .row-copy strong {
-  font-size: 16px;
+  font-size: var(--list-title, 1rem);
   font-weight: 700;
   letter-spacing: -0.5px;
   max-width: 100%;
@@ -432,7 +432,7 @@ h3 {
   white-space: nowrap;
 }
 .domain {
-  font-size: 12px;
+  font-size: var(--list-meta, 0.75rem);
   line-height: 1.2;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -678,6 +678,7 @@ h3 {
   max-width: 100%;
 }
 .row-tags .tag {
+  font-size: var(--list-meta, 0.75rem);
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -1198,4 +1199,85 @@ h3 {
 }
 .bio-sample h3 {
   font-size: 20px;
+}
+
+:root[data-size="small"] {
+  --list-title: 0.875rem;
+  --list-meta: 0.6875rem;
+}
+:root[data-size="large"] {
+  --list-title: 1.25rem;
+  --list-meta: 0.9375rem;
+}
+:root[data-spacing="compact"] {
+  --list-thumb: 46px;
+  --list-padding: 6px;
+}
+:root[data-spacing="roomy"] {
+  --list-thumb: 78px;
+  --list-padding: 19px;
+}
+[data-size="large"] .row-copy strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.list-options {
+  min-width: 0;
+  padding: 0;
+  margin: 14px 0;
+  border: 0;
+}
+.list-options legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.list-options > div {
+  display: flex;
+  border-radius: 13px;
+  padding: 3px;
+  background: #f6f4ed;
+}
+.list-options label {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+.list-options input {
+  position: absolute;
+  opacity: 0;
+}
+.list-options span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.list-options input:checked + span {
+  background: #fff1c0;
+  border-color: #ddc676;
+  color: #604909;
+  font-weight: 700;
+}
+.list-options input:focus-visible + span {
+  outline: 2px solid var(--gold-ink);
+}
+.list-preview {
+  padding: 11px 14px 0;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.list-preview > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.list-preview .thumb {
+  display: grid;
+  place-items: center;
+  color: var(--gold-ink);
+  background: #fff3be;
 }

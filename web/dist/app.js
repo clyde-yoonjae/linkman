@@ -680,10 +680,44 @@
   function settingRow(action, icon, title, sub, end) {
     return `<button class="setting" data-act="${action}">${ico(icon)}<span class="setting-text">${title}<small>${sub}</small></span><span class="setting-end">${end}</span></button>`;
   }
+  const listStyleKey = "linkman.list-style.v1";
+  const listChoices = {
+    size: { small: "작게", normal: "기본", large: "크게" },
+    spacing: { compact: "촘촘하게", normal: "기본", roomy: "여유롭게" },
+  };
+  function applyListStyle() {
+    const saved = read(listStyleKey, {});
+    for (const [kind, choices] of Object.entries(listChoices)) {
+      const value = Object.hasOwn(choices, saved?.[kind])
+        ? saved[kind]
+        : "normal";
+      document.documentElement.dataset[kind] = value;
+      const input = app.querySelector(
+        `input[data-list-style="${kind}"][value="${value}"]`,
+      );
+      if (input) input.checked = true;
+    }
+  }
+  function listStyleGroup(kind, title) {
+    const selected = document.documentElement.dataset[kind];
+    const buttons = Object.entries(listChoices[kind]).map(
+      ([value, label]) =>
+        `<label><input type="radio" name="list-${kind}" data-list-style="${kind}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`,
+    );
+    return `<fieldset class="list-options"><legend>${title}</legend><div>${buttons.join("")}</div></fieldset>`;
+  }
+  function listAppearance() {
+    return `<h2 class="setting-title">링크 목록</h2>${listStyleGroup("size", "글씨 크기")}${listStyleGroup("spacing", "목록 간격")}
+      <div class="list-preview" aria-label="목록 미리보기"><small>미리보기</small>
+        <div class="linkrow"><div class="row-main"><span class="thumb">${ico("link")}</span>
+        <span class="row-copy"><strong>주말에 가볼 카페</strong><span class="domain">example.com</span><span class="row-tags">${badge("가볼 곳")}</span></span></div></div>
+      </div>`;
+  }
+  applyListStyle();
   function settings() {
     const daily = mode === "daily";
     const modeSetting = `<button type="button" class="setting" data-act="toggle-mode" role="switch" aria-checked="${daily}">${ico("glasses")}<span class="setting-text">일상 보기<small>다음에 앱을 열 때도 이 선택을 유지해요.</small></span><span class="setting-end"><span class="switch ${daily ? "on" : ""}"></span></span></button>`;
-    return `${subhead("설정")}<main class="scroll"><div class="page"><h2 class="setting-title">홈 화면</h2>${modeSetting}<h2 class="setting-title">보안</h2>${settingRow("setpin", "lock", "앱 잠금", credential ? "앱을 열 때 인증합니다" : "4자리 비밀번호로 보관함 잠그기", `<span class="switch ${credential ? "on" : ""}" aria-label="${credential ? "켜짐" : "꺼짐"}"></span>`)}${credential ? settingRow("locknow", "shield", "지금 잠그기", "보관함을 즉시 잠급니다", ico("right")) : ""}${settingRow("biopreview", "face", "생체인증", "Face ID와 지문 인증 화면", "미리보기 " + ico("right"))}<h2 class="setting-title">저장 공간</h2><div class="setting">${ico("archive")}<span class="setting-text">이 기기의 보관함<small>링크와 첨부 사진을 이 브라우저에 저장합니다.</small></span><span class="setting-end">${db.links.length}개</span></div></div></main>`;
+    return `${subhead("설정")}<main class="scroll"><div class="page"><h2 class="setting-title">홈 화면</h2>${modeSetting}${listAppearance()}<h2 class="setting-title">보안</h2>${settingRow("setpin", "lock", "앱 잠금", credential ? "앱을 열 때 인증합니다" : "4자리 비밀번호로 보관함 잠그기", `<span class="switch ${credential ? "on" : ""}" aria-label="${credential ? "켜짐" : "꺼짐"}"></span>`)}${credential ? settingRow("locknow", "shield", "지금 잠그기", "보관함을 즉시 잠급니다", ico("right")) : ""}${settingRow("biopreview", "face", "생체인증", "Face ID와 지문 인증 화면", "미리보기 " + ico("right"))}<h2 class="setting-title">저장 공간</h2><div class="setting">${ico("archive")}<span class="setting-text">이 기기의 보관함<small>링크와 첨부 사진을 이 브라우저에 저장합니다.</small></span><span class="setting-end">${db.links.length}개</span></div></div></main>`;
   }
 
   /** A single location selector is shared by link editing, folder creation and filtering. */
@@ -1712,6 +1746,23 @@
     if (e.target.id === "cat-form") addCategory();
   });
   document.addEventListener("change", async (e) => {
+    const kind = e.target.dataset.listStyle;
+    if (Object.hasOwn(listChoices, kind)) {
+      const value = e.target.value;
+      if (!Object.hasOwn(listChoices[kind], value)) return;
+      try {
+        const next = {
+          size: document.documentElement.dataset.size,
+          spacing: document.documentElement.dataset.spacing,
+          [kind]: value,
+        };
+        localStorage.setItem(listStyleKey, JSON.stringify(next));
+      } catch {
+        message("목록 설정을 저장하지 못했어요.");
+      }
+      applyListStyle();
+      return;
+    }
     if (e.target.name !== "photos" || !form) return;
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -1812,6 +1863,7 @@
   });
   window.addEventListener("storage", (e) => {
     if (e.storageArea !== localStorage) return;
+    if (e.key === listStyleKey || e.key === null) applyListStyle();
     if (e.key === LOCK || e.key === null) {
       credential = read(LOCK, null);
       if (credential) lockNow();
