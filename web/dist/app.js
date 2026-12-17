@@ -1,4 +1,4 @@
-(function () {
+(async function () {
   "use strict";
   const app = document.getElementById("app");
   const layer = document.getElementById("layer");
@@ -155,6 +155,36 @@
     personal: "linkman.library.v1",
     daily: "linkman.daily.v1",
   };
+  const androidLibraries = new Map();
+  let libraryStore;
+  if (window.Capacitor?.getPlatform?.() === "android") {
+    try {
+      libraryStore = await new Promise((resolve, reject) => {
+        const open = indexedDB.open("linkman-libraries", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("libraries");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const database = open.result;
+          const transaction = database.transaction("libraries");
+          const table = transaction.objectStore("libraries");
+          for (const mode of Object.keys(libraries)) {
+            const get = table.get(mode);
+            get.onsuccess = () => {
+              if (get.result !== undefined) androidLibraries.set(mode, get.result);
+            };
+          }
+          transaction.oncomplete = () => resolve(database);
+          transaction.onabort = () => { database.close(); reject(transaction.error); };
+        };
+      });
+    } catch {
+      const retry = document.createElement("button");
+      retry.textContent = "다시 열기";
+      retry.onclick = () => location.reload();
+      app.replaceChildren("보관함을 열 수 없습니다. 기기 저장 공간을 확인해 주세요. ", retry);
+      return;
+    }
+  }
   const MODE = "linkman.mode.v1",
     LOCK = "linkman.pin.v1";
   function originalDailyLibrary() {
@@ -356,7 +386,7 @@
     return "daily";
   }
   function loadLibrary(mode) {
-    const saved = read(libraries[mode], null);
+    const saved = androidLibraries.get(mode) ?? read(libraries[mode], null);
     if (mode === "daily") return loadDailyLibrary(saved);
     if (!saved) return { version: 2, links: sample, categories: initialCats };
     if (saved.version === 2) return saved;
@@ -501,17 +531,43 @@
     clearTimeout(timer);
     timer = setTimeout(() => notice.classList.remove("show"), 2100);
   }
-  function save(next) {
-    if (syncStoredMode()) return false;
+  let savingLibrary = false;
+  async function save(next) {
+    if (savingLibrary || syncStoredMode()) return false;
+    const targetMode = mode;
+    const previousView = view;
+    savingLibrary = true;
     try {
-      localStorage.setItem(libraries[mode], JSON.stringify(next));
+      if (libraryStore) {
+        document.getElementById("device").inert = true;
+        // Wait for the WebView to commit to disk before showing the saved link.
+        await new Promise((resolve, reject) => {
+          const transaction = libraryStore.transaction("libraries", "readwrite", { durability: "strict" });
+          transaction.oncomplete = resolve;
+          transaction.onabort = () => reject(transaction.error);
+          transaction.objectStore("libraries").put(next, targetMode);
+        });
+        androidLibraries.set(targetMode, next);
+        // The old Web Storage copy may contain links the user just deleted.
+        try {
+          localStorage.removeItem(libraries[targetMode]);
+        } catch {
+          // IndexedDB is already the authoritative copy for this library.
+        }
+        if (mode !== targetMode) return false;
+      } else {
+        localStorage.setItem(libraries[mode], JSON.stringify(next));
+      }
       if (db.categories !== next.categories)
         tree = indexCategories(next.categories);
       db = next;
-      return true;
+      return view === previousView;
     } catch {
-      message("기기 저장 공간이 부족합니다. 사진 크기나 개수를 줄여 주세요.");
+      message("저장하지 못했어요. 기기 저장 공간을 확인해 주세요.");
       return false;
+    } finally {
+      if (libraryStore) document.getElementById("device").inert = false;
+      savingLibrary = false;
     }
   }
   function modeButton() {
@@ -1042,7 +1098,7 @@
       e.scrollIntoView({ block: "nearest" });
     } else message(text);
   }
-  function persistForm() {
+  async function persistForm() {
     syncForm();
     const url = validUrl(form.url);
     if (!url) {
@@ -1064,13 +1120,13 @@
       cover: form.cover,
     };
     if (
-      !save({
+      !(await save({
         ...db,
         badgeNames: uniqueLabels([...badgeCatalog(), ...item.badges]),
         links: old
           ? db.links.map((x) => (x.id === item.id ? item : x))
           : [item, ...db.links],
-      })
+      }))
     )
       return;
     form = null;
@@ -1182,7 +1238,7 @@
       draft,
     );
   }
-  function addCategory() {
+  async function addCategory() {
     const name = sheetState.name.trim().normalize("NFC");
     const parentId = sheetState.parentId;
     if (
@@ -1203,7 +1259,7 @@
       color: sheetState.color,
       icon: "folder",
     };
-    if (!save({ ...db, categories: [...db.categories, node] })) return;
+    if (!(await save({ ...db, categories: [...db.categories, node] }))) return;
     for (
       let parent = tree.byId.get(parentId);
       parent;
@@ -1460,7 +1516,7 @@
     selected = null;
     newPin("unlock");
   }
-  function handleAction(el) {
+  async function handleAction(el) {
     const a = el.dataset.act,
       v = el.dataset.val;
     switch (a) {
@@ -1568,7 +1624,7 @@
       case "togglepin": {
         const x = current();
         if (
-          save({
+          await save({
             ...db,
             links: db.links.map((it) =>
               it.id === x.id ? { ...it, pinned: !it.pinned } : it,
@@ -1589,7 +1645,7 @@
         );
         break;
       case "deleteitem":
-        if (save({ ...db, links: db.links.filter((x) => x.id !== selected) })) {
+        if (await save({ ...db, links: db.links.filter((x) => x.id !== selected) })) {
           dismiss();
           selected = null;
           go(view === "detail" ? detailOrigin : view);

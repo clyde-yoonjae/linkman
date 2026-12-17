@@ -1,4 +1,4 @@
-package app.linkman.preview;
+package com.clydeyoonjae.linkman;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

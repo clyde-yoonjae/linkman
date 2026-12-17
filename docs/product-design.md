@@ -39,7 +39,9 @@
 
 출시용 공유 수신은 iOS Share Extension과 Android 공유 인텐트로 연결할 예정이다. 생체인증도 운영체제의 인증 창과 연결하는 작업이 남아 있다. 웹 시안에서는 4자리 PIN 흐름을 사용할 수 있고 생체인증 화면은 미리보기로 확인할 수 있다.
 
-로컬에서 시안을 열려면 `web`에서 `npm run preview`를 실행한다. 네이티브 프로젝트는 `web/android`와 `web/ios`에 있다. 새 체크아웃에서는 `web`에서 Node.js 24 이상으로 `npm ci`와 `npm run native:sync`를 차례로 실행한다. 이후 화면을 변경하면 다시 `npm run native:sync`를 실행한다. Android는 `web/android`에서 `./gradlew :app:assembleDebug`로 APK를 만든다. iPhone은 `web/ios/App/App.xcodeproj`를 Xcode로 열고 App 타깃에서 서명 팀과 연결된 기기를 선택한 뒤 실행한다. 시안용 앱 식별자는 `app.linkman.preview`다.
+로컬에서 시안을 열려면 `web`에서 `npm run preview`를 실행한다. 네이티브 프로젝트는 `web/android`와 `web/ios`에 있다. 새 체크아웃에서는 `web`에서 Node.js 24 이상으로 `npm ci`와 `npm run native:sync`를 차례로 실행한다. 이후 화면을 변경하면 다시 `npm run native:sync`를 실행한다. Android는 `web/android`에서 `./gradlew :app:assembleDebug`로 APK를 만든다. iPhone은 `web/ios/App/App.xcodeproj`를 Xcode로 열고 App 타깃에서 서명 팀과 연결된 기기를 선택한 뒤 실행한다. 배포용 앱 식별자는 `com.clydeyoonjae.linkman`다.
+
+원격 main에서 만드는 테스트 빌드, 기기 검수와 배포 채널별 절차는 [링크맨 테스트 빌드와 배포](release.md)에 정리했다.
 
 ## 첫 버전의 사용 흐름 제안
 
