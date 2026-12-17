@@ -94,6 +94,15 @@ read -r store
 
 ### iOS → TestFlight 내부 테스트
 
+실물 기기 없이 App Store 배포 서명을 준비하려면 4절의 `store-check` 폴더를 사용한다. Xcode에 배포 팀 계정이 로그인되어 있어야 한다. 아래 명령은 기존 아카이브에서 IPA를 내보내고 번들 ID, 배포 프로파일, 앱 버전·빌드 번호와 서명을 검증한다. 결과는 로컬에 저장된다.
+
+```bash
+LINKMAN_TEAM_ID=HGN9PV77SL LINKMAN_BUNDLE_ID=com.clydeyoonjae.linkman \
+  ./scripts/export-app-store.sh "$store"
+```
+
+검수한 IPA는 Transporter에서 앱과 팀을 확인한 후 TestFlight로 전송할 수 있다. Xcode Organizer로 진행하는 경우에는 다음 절차를 사용한다.
+
 1. **Xcode → Settings → Accounts**에서 배포 팀을 확인하고 **App Store Connect → 앱 → 링크맨 → TestFlight**에서 사용한 빌드 번호를 확인한다. 업로드할 계정에는 해당 앱에 접근 가능한 Account Holder, Admin, App Manager 또는 Developer 권한이 필요하다. 자동 서명은 그 팀의 인증서·프로파일 접근 권한도 필요하다. [Apple 빌드 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
 2. 확인한 Team ID를 `LINKMAN_TEAM_ID`, Bundle ID를 `LINKMAN_BUNDLE_ID`에 설정한다. `LINKMAN_EXPECTED_COMMIT`은 검수한 커밋 전체 SHA로 둔다. `./scripts/build-main.sh ios-distribution`은 원격 커밋과 Release Bundle ID를 대조하고 로컬 서명 설정으로 아카이브를 만든다. 코드 서명과 내장 프로파일을 확인하면 `Linkman-signed.xcarchive.zip`이 생긴다. 프로파일 오류가 나면 Xcode에서 같은 팀의 **Signing & Capabilities → Automatically manage signing**과 앱 ID 권한을 확인한다.
 3. 서명 빌드 폴더에서 `ditto -x -k Linkman-signed.xcarchive.zip . && open Linkman.xcarchive`로 Organizer를 연다. **Validate App** 결과를 확인하고 **Distribute App → App Store Connect → Upload**로 전송한다. 실제 전송 화면의 앱·팀·버전·빌드 번호를 기록한다. 아카이브에 사용한 서명과 업로드 때 적용되는 배포 서명은 별도로 확인한다.
