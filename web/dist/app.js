@@ -157,9 +157,9 @@
   };
   const MODE = "linkman.mode.v1", LOCK = "linkman.pin.v1";
   const listStyleKey = "linkman.list-style.v1";
-  const androidRecords = new Map();
+  const nativeRecords = new Map();
   let libraryStore;
-  if (window.Capacitor?.getPlatform?.() === "android") {
+  if (window.Capacitor?.isNativePlatform?.()) {
     try {
       libraryStore = await new Promise((resolve, reject) => {
         const open = indexedDB.open("linkman-libraries", 1);
@@ -172,7 +172,7 @@
           for (const key of [...Object.keys(libraries), MODE, LOCK, listStyleKey]) {
             const get = table.get(key);
             get.onsuccess = () => {
-              if (get.result !== undefined) androidRecords.set(key, get.result);
+              if (get.result !== undefined) nativeRecords.set(key, get.result);
             };
           }
           transaction.oncomplete = () => resolve(database);
@@ -370,7 +370,7 @@
     };
   }
   function read(key, fallback) {
-    if (androidRecords.has(key)) return androidRecords.get(key) ?? fallback;
+    if (nativeRecords.has(key)) return nativeRecords.get(key) ?? fallback;
     try {
       return JSON.parse(localStorage.getItem(key)) ?? fallback;
     } catch {
@@ -378,7 +378,7 @@
     }
   }
   function savedMode() {
-    if (androidRecords.has(MODE)) return androidRecords.get(MODE) === "personal" ? "personal" : "daily";
+    if (nativeRecords.has(MODE)) return nativeRecords.get(MODE) === "personal" ? "personal" : "daily";
     try {
       const value = localStorage.getItem(MODE);
       if (value === null || JSON.parse(value) === "personal") return "personal";
@@ -388,7 +388,7 @@
     return "daily";
   }
   function loadLibrary(mode) {
-    const saved = androidRecords.get(mode) ?? read(libraries[mode], null);
+    const saved = nativeRecords.get(mode) ?? read(libraries[mode], null);
     if (mode === "daily") return loadDailyLibrary(saved);
     if (!saved) return { version: 2, links: sample, categories: initialCats };
     if (saved.version === 2) return saved;
@@ -546,7 +546,7 @@
       transaction.objectStore("libraries").put(value, key);
     });
     // A stored null marks an explicitly removed preference, even if legacy cleanup fails.
-    androidRecords.set(key, value);
+    nativeRecords.set(key, value);
     try { localStorage.removeItem(legacyKey); } catch { /* The committed value takes precedence. */ }
   }
   let savingLibrary = false;
