@@ -1,10 +1,11 @@
-const cacheName = "linkman-preview-v7";
+const cacheName = "linkman-preview-v8";
 const shell = [
   "./",
   "./index.html",
   "./style.css",
   "./form.css",
   "./app.js",
+  "./privacy.html",
   "./app.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",

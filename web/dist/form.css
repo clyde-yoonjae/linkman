@@ -353,3 +353,10 @@
 .subhead:has(.child-folder) .back {
   justify-self: start;
 }
+
+.policy-frame {
+  display: block;
+  width: 100%;
+  height: min(60dvh, 32rem);
+  border: 0;
+}

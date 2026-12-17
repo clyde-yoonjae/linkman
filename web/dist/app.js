@@ -773,7 +773,7 @@
   function settings() {
     const daily = mode === "daily";
     const modeSetting = `<button type="button" class="setting" data-act="toggle-mode" role="switch" aria-checked="${daily}">${ico("glasses")}<span class="setting-text">일상 보기<small>다음에 앱을 열 때도 이 선택을 유지해요.</small></span><span class="setting-end"><span class="switch ${daily ? "on" : ""}"></span></span></button>`;
-    return `${subhead("설정")}<main class="scroll"><div class="page"><h2 class="setting-title">홈 화면</h2>${modeSetting}${listAppearance()}<h2 class="setting-title">보안</h2>${settingRow("setpin", "lock", "앱 잠금", credential ? "앱을 열 때 인증합니다" : "4자리 비밀번호로 보관함 잠그기", `<span class="switch ${credential ? "on" : ""}" aria-label="${credential ? "켜짐" : "꺼짐"}"></span>`)}${credential ? settingRow("locknow", "shield", "지금 잠그기", "보관함을 즉시 잠급니다", ico("right")) : ""}${settingRow("biopreview", "face", "생체인증", "Face ID와 지문 인증 화면", "미리보기 " + ico("right"))}<h2 class="setting-title">저장 공간</h2><div class="setting">${ico("archive")}<span class="setting-text">이 기기의 보관함<small>링크와 첨부 사진을 이 브라우저에 저장합니다.</small></span><span class="setting-end">${db.links.length}개</span></div></div></main>`;
+    return `${subhead("설정")}<main class="scroll"><div class="page"><h2 class="setting-title">홈 화면</h2>${modeSetting}${listAppearance()}<h2 class="setting-title">보안</h2>${settingRow("setpin", "lock", "앱 잠금", credential ? "앱을 열 때 인증합니다" : "4자리 비밀번호로 보관함 잠그기", `<span class="switch ${credential ? "on" : ""}" aria-label="${credential ? "켜짐" : "꺼짐"}"></span>`)}${credential ? settingRow("locknow", "shield", "지금 잠그기", "보관함을 즉시 잠급니다", ico("right")) : ""}${settingRow("biopreview", "face", "생체인증", "Face ID와 지문 인증 화면", "미리보기 " + ico("right"))}<h2 class="setting-title">저장 공간</h2><div class="setting">${ico("archive")}<span class="setting-text">이 기기의 보관함<small>링크와 첨부 사진을 이 브라우저에 저장합니다.</small></span><span class="setting-end">${db.links.length}개</span></div><h2 class="setting-title">지원</h2>${settingRow("privacy", "book", "개인정보 처리방침", "보관함 데이터와 이메일 문의", ico("right"))}</div></main>`;
   }
 
   /** A single location selector is shared by link editing, folder creation and filtering. */
@@ -1750,6 +1750,9 @@
         break;
       case "locknow":
         lockNow();
+        break;
+      case "privacy":
+        sheet("개인정보 처리방침", '<iframe class="policy-frame" src="./privacy.html" title="링크맨 개인정보 처리방침과 문의 이메일"></iframe>', { type: "privacy" });
         break;
       case "biopreview":
         bioPreview();
