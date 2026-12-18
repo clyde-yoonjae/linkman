@@ -26,10 +26,17 @@ test_android() {
   "${target[@]}" shell getprop ro.product.model
   "${target[@]}" shell getprop ro.build.fingerprint
   if [[ "$platform" == android-bundle ]]; then
+    local bundle
+    bundle=$(awk '$2 == "Linkman-play.aab" || $2 == "Linkman-release.aab" {print $2}' SHA256SUMS)
+    case "$bundle" in
+      Linkman-play.aab|Linkman-release.aab) ;;
+      *) echo "Expected one Linkman AAB in SHA256SUMS." >&2; return 1 ;;
+    esac
     local tool=(bundletool)
     if [[ -n "${BUNDLETOOL_JAR:-}" ]]; then tool=(java -jar "$BUNDLETOOL_JAR"); fi
-    "${tool[@]}" validate --bundle=Linkman-release.aab >/dev/null
-    "${tool[@]}" build-apks --bundle=Linkman-release.aab --output="$qa/local-test.apks" --mode=universal
+    echo "Source bundle: $(shasum -a 256 "$bundle")"
+    "${tool[@]}" validate --bundle="$bundle" >/dev/null
+    "${tool[@]}" build-apks --bundle="$bundle" --output="$qa/local-test.apks" --mode=universal
     apk="$qa/local-test.apk"
     unzip -p "$qa/local-test.apks" universal.apk > "$apk"
   fi

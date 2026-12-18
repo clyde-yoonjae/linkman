@@ -1,6 +1,25 @@
 # 링크맨 테스트 빌드와 배포
 
-각 배포 후보는 원격 `main` 커밋 하나로 추적한다. 개발 검수에는 APK와 시뮬레이터 앱을, 스토어 검수에는 Release AAB와 실물 iPhone용 아카이브를 만든다. 빌드·검수·서명 명령은 로컬에서 끝난다. 테스터에게 배포하는 단계는 Google Play Console 또는 App Store Connect에서 진행한다.
+각 배포 후보는 커밋 하나와 각 플랫폼의 빌드 번호로 추적한다. 개발 빌드로 동작을 확인하고 같은 소스를 원격 `main`에서 다시 빌드한다. 내부 테스트 기기에 설치한 후보를 공개 심사에 사용한다.
+
+## 다음 세션에서 이어가기
+
+**2026-12-18 기준**으로 링크맨 1.0의 앱 커밋은 `4e74a7a10ffcff0db71f0d52b4faceaa2450e558`, iOS와 Android 빌드 번호는 모두 `2`다.
+
+| 항목 | 확인한 상태 | 다음 확인 |
+| --- | --- | --- |
+| iOS | TestFlight **본인 iPhone 테스트** 그룹에 1.0 (2)를 배정했고, 사용자가 실물 iPhone에 설치했다고 확인했다. 같은 소스의 iOS 26.2 시뮬레이터 UI 테스트 3건이 통과했다. | 수정한 후보를 기존 설치 위에 업데이트하고, 이전에 저장한 링크·메모와 PIN·일상 보기가 유지되는지 확인한다. 실물에서의 기능 검수 결과는 아직 기록되지 않았다. |
+| Android | 버전 코드 2의 Release AAB를 링크맨 업로드 키로 서명했다. Android 16 에뮬레이터에서 이 번들로 만든 APK가 오프라인 저장 직후 강제 종료 검사를 3회 통과했다. | 계정 소유자가 Play 무료 앱 최초 등록 선언 두 개를 확인한 뒤 내부 트랙으로 배포하고, Play에서 설치해 검수한다. |
+| 공개 출시 | App Store 심사 제출과 Google Play 프로덕션 출시는 대기 중이다. | 앱 수정과 내부 기기 검수가 끝난 후보의 스토어 문구·스크린샷·연령 등급·개인정보 고지를 실제 동작과 대조한다. |
+
+현재 후보의 상세 검수 기록은 이 Mac의 `builds/4e74a7a10ffc-store-check.4pNS2I/acceptance.md`에 있다. 서명 산출물과 기록은 작업 폴더 밖 `~/.local/share/linkman/release/1.0-build2/candidate/`에도 보관했다. 지원 URL은 공개 방침의 `#contact`이며 문의처는 `leewh77777@gmail.com`이다. [공개 개인정보 처리방침](https://clyde-yoonjae.github.io/linkman/privacy/)
+
+**수정 후 다음 빌드 순서**
+
+1. `web/dist/`와 필요한 네이티브 코드를 수정한다. 업로드할 후보를 커밋하기 전에 두 콘솔의 마지막 빌드 번호를 확인한다. 빌드 2 이후 업로드가 없으면 iOS `CURRENT_PROJECT_VERSION`과 Android `versionCode`를 **3**으로 올린다. 1.0 출시 준비 중에는 표시 버전 `1.0`을 유지할 수 있다. iOS 설정은 `web/ios/App/App.xcodeproj/project.pbxproj`의 Debug·Release, Android 설정은 `web/android/app/build.gradle`에 있다.
+2. 수정 커밋에서 `./scripts/build-main.sh all HEAD`로 개발 빌드를 만들고 2·3절을 검수한다. 통과한 전체 SHA를 기록한다. 그 커밋을 원격 `main`에 반영한 뒤 **검수 때 기록한 SHA**를 `LINKMAN_EXPECTED_COMMIT`에 설정하고 `./scripts/build-main.sh all`로 원격에서 다시 빌드·검수한다. 병합으로 SHA가 바뀌면 새 SHA로 다시 검수한다.
+3. 같은 SHA로 4절의 `store-check`를 실행한다. iOS는 TestFlight 내부 그룹, Android는 Play 내부 트랙에서 설치한 버전·빌드와 실물 기능 검수 결과를 기록한다. 기존 테스트 링크를 한 개 남겨 두면 업데이트 시 저장 유실도 확인할 수 있다.
+4. 공개하기로 결정한 시점에 검수한 **같은 빌드**를 스토어 심사·프로덕션 대상으로 선택한다. 검수 후 앱을 수정했으면 새 빌드 번호로 1단계부터 진행한다.
 
 ## 1. 원격 main에서 빌드
 
@@ -37,7 +56,7 @@ read -r simulator
 ```
 
 - **Android**는 체크섬을 확인하고 APK와 테스트 APK를 설치한다. 설치한 앱의 계측 테스트 결과에 통과한 테스트가 한 개 이상 있어야 앱을 실행한다. `android-qa.*/`에 기기 정보, 계측 결과와 실행 로그가 남는다. 실물 Android는 개발자 옵션에서 USB 디버깅을 켜고 USB 연결을 승인한 뒤 같은 명령을 사용한다.
-- **iOS**는 체크섬을 확인하고 지정한 시뮬레이터에 앱을 설치한 뒤 실행한다. `ios-simulator-qa.*/test.log`에 런타임, 기기와 실행 결과가 남는다. 시뮬레이터 ZIP은 아이폰에 설치할 수 없다. 실물 iPhone 검수는 해당 커밋에서 동기화한 `web/ios/App/App.xcodeproj`의 **App → Signing & Capabilities → Team**에서 개발 팀을 선택하고 연결된 iPhone을 실행 대상으로 선택한다. 사용한 서명 빌드와 하드웨어를 별도로 기록한다.
+- **iOS**는 체크섬을 확인하고 지정한 시뮬레이터에 앱을 설치한 뒤 실행한다. `ios-simulator-qa.*/test.log`에 런타임, 기기와 실행 결과가 남는다. 실물 iPhone의 배포 후보 검수는 4절의 TestFlight 경로를 사용한다. 개발 중 USB로 디버그할 때는 `web/ios/App/App.xcodeproj`에서 개발 팀과 연결된 기기를 선택한다.
 - **실패**하면 해당 단계에서 중단하고 로그를 보관한다. Android에서 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`이 나오면 기존 설치본과 서명 키가 다른 경우다. 같은 키로 만든 빌드나 별도의 테스트 기기를 사용한다. 앱 삭제는 로컬 보관함도 지울 수 있다.
 
 ## 3. 설치한 앱에서 사용자 흐름 확인
@@ -54,7 +73,7 @@ read -r simulator
 
 Android에서는 저장 확인 직후 프로세스 종료도 검사한다. 오프라인 테스트 기기에서 고유 키워드를 붙인 링크를 저장하고 목록에 뜨는 즉시 `"$ANDROID_HOME/platform-tools/adb" -s "$serial" shell am force-stop com.clydeyoonjae.linkman`를 실행한다. `"$ANDROID_HOME/platform-tools/adb" -s "$serial" shell am start -n com.clydeyoonjae.linkman/.MainActivity`로 다시 열고 키워드로 검색해 링크·폴더·메모가 유지되는지 확인한다. 자동화에서는 저장 확인과 종료 명령 사이에 대기를 넣지 않는다.
 
-첫 검증 커밋 `0eec6fa`의 패키지명은 `app.linkman.preview`다. 이 커밋을 재현할 때는 위 두 명령에서 해당 ID를 사용한다. Android 16 에뮬레이터에서 이 조건으로 링크 유실을 재현했다. 비교 시험에서 즉시 종료한 두 번 모두 저장 항목이 사라졌고, 홈 화면으로 나가 약 3초 뒤 종료한 한 번은 유지됐다. 이 커밋의 외부 배포는 보류한다. 재개 기준은 수정한 원격 커밋에서 같은 즉시 종료 검사를 반복해 저장 항목이 유지되는 것이다.
+이 회귀 검사는 이전 패키지 `app.linkman.preview`의 커밋 `0eec6fa`에서 즉시 종료 시 링크가 유실됐기 때문에 유지한다. 현재 패키지는 `com.clydeyoonjae.linkman`이다. 새 후보마다 저장 직후 종료·재실행을 세 번 반복해 확인한다.
 
 ## 4. 스토어 배포 후보 만들기
 
@@ -72,6 +91,8 @@ Android에서는 저장 확인 직후 프로세스 종료도 검사한다. 오�
 
 한국어 스토어 문구와 플랫폼 이미지는 `store/ko-KR/`에 둔다. 저장소 루트에서 `python3 -m http.server 54749 --bind 127.0.0.1 --directory store`로 디자인 검토 서버를 실행한다. `/research/`에서 타 앱 홍보 컷과 링크맨 홍보 컷을 비교할 수 있다. 현재 디자인은 `/promo/`에서 검토한다. App Store 검토본은 10장(1320 × 2868), Google Play 검토본은 8장(1080 × 1920)이다. 웹의 스토어 선택 탭에서 원본 ZIP을 받으면 파일명 순서대로 등록할 수 있다. 순서와 카피는 `store/promo/slides.json`을 사용한다. 각 플랫폼의 캡처는 `store/ko-KR/iphone/`과 `store/ko-KR/android/`에 둔다. 저장소 루트에서 `swift scripts/render-store-cards.swift`를 실행하면 홍보 PNG, 웹 미리보기, 두 ZIP을 다시 만든다. `/preview/`는 첫 디자인 초안이며 현재 보류 상태다. 비교 자료는 내부 검토에만 쓰고, 스토어에는 채택한 디자인과 링크맨의 실제 플랫폼별 캡처를 등록한다.
 
+현재 디자인 원본과 렌더러는 이 Mac의 작업 폴더에 있다. 새로 클론한 경우 개인 백업 `~/.local/share/linkman/release/1.0-build2/store-workspace.tar.gz`를 사용할 수 있다. 백업 폴더에서 `shasum -a 256 -c SHA256SUMS`로 확인한 뒤 빈 임시 폴더에 풀어 필요한 파일을 복원한다.
+
 개발 검수 폴더가 `$run`일 때 다음 명령으로 같은 커밋의 Release 빌드를 만든다. 한 플랫폼만 필요하면 `android-bundle` 또는 `ios-archive`를 지정한다.
 
 ```bash
@@ -86,27 +107,39 @@ read -r store
 
 ### Android → Google Play 내부 테스트
 
-1. JDK와 Google의 `bundletool`을 준비한다. 실행 파일을 PATH에 두거나 공식 배포판의 `bundletool-all-*.jar` 절대 경로를 `BUNDLETOOL_JAR`에 지정한다. 이 절차는 1.18.3으로 확인했다. [Google bundletool](https://github.com/google/bundletool/releases)
-2. `./scripts/test-build.sh android-bundle "$store" "$serial"`로 **그 AAB에서 생성한** 테스트 APK를 지정한 기기에 설치하고 실행한다. 여기에는 로컬 테스트 서명이 들어간다. Play에서 받은 APK와 서명이 다를 수 있으므로 테스트 전용 기기를 사용한다.
-3. 기존 앱은 Play Console의 **앱 무결성 → 앱 서명 → 업로드 키 인증서**에서 SHA-256을 확인한다. 첫 등록이면 이 앱에 사용할 업로드 키와 백업 위치를 정하고 해당 인증서의 SHA-256을 확인한다. 키가 이미 있으면 해당 키를 사용한다. 신규 키가 필요하면 Android Studio의 **Build → Generate Signed Bundle / APK → Android App Bundle → Create new**에서 생성한다. [Android 앱 서명](https://developer.android.com/studio/publish/app-signing)
-4. `LINKMAN_PLAY_PACKAGE`(패키지명), `LINKMAN_UPLOAD_KEYSTORE`(키 저장소 경로), `LINKMAN_UPLOAD_ALIAS`(별칭), `LINKMAN_UPLOAD_SHA256`(업로드 인증서 지문)를 환경에 설정한다. `./scripts/sign-play.sh "$store"`를 실행하면 비밀번호는 터미널에서 입력한다. CI에서만 비밀 저장소를 통해 `LINKMAN_STOREPASS`와 필요 시 `LINKMAN_KEYPASS`를 주입할 수 있다. 스크립트는 번들 구조와 패키지명, 서명 후 인증서 지문을 대조하고, 성공하면 새 폴더에 `Linkman-play.aab`, 버전 코드, 커밋, 해시를 남긴다.
-5. 테스트 트랙에 출시할 권한이 있는 계정으로 **Play Console → 링크맨 → 테스트 및 출시 → 테스트 → 내부 테스트**를 연다. **테스터**에서 대상 그룹을 확인하고 **새 버전 만들기**에 서명한 AAB를 업로드한다. 검토 화면의 패키지·버전 코드를 기록과 대조한 뒤 내부 트랙에 출시한다. 테스터가 참여 링크로 설치하고 결과를 기록하면 전달 완료다. [Google Play 내부 테스트](https://support.google.com/googleplay/android-developer/answer/9845334?hl=ko)
+링크맨 전용 업로드 키가 이미 있다. 이 Mac에서 아래 설정을 사용한다. 다른 환경에서는 같은 키를 안전하게 복원하고 저장소 경로를 지정한다. Play 최초 등록 후에는 **앱 무결성 → 앱 서명 → 업로드 키 인증서**에 표시되는 SHA-256과도 대조한다. [Android 앱 서명](https://developer.android.com/studio/publish/app-signing)
+
+```bash
+export BUNDLETOOL_JAR="$HOME/.local/share/linkman/tools/bundletool-all-1.18.3.jar"
+export LINKMAN_PLAY_PACKAGE=com.clydeyoonjae.linkman
+export LINKMAN_UPLOAD_KEYSTORE="$HOME/.config/personal/linkman/signing/play-upload.p12"
+export LINKMAN_UPLOAD_ALIAS=linkman-upload
+export LINKMAN_UPLOAD_SHA256=F6B1467617918C8C65CC80DCCB1A2507FBEE9FD922228C06876246113AE4CEA9
+./scripts/sign-play.sh "$store"
+```
+
+서명 비밀번호는 터미널에서 입력한다. 이 Mac의 키체인 항목 이름은 `com.clydeyoonjae.linkman.play-upload`다. 새 환경의 bundletool은 같은 릴리스에서 설치할 수 있다. [Google bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3)
+
+1. 출력의 `Signed Play bundle` 파일 경로를 `play_aab`에 담고 `./scripts/test-build.sh android-bundle "$(dirname "$play_aab")" "$serial"`을 실행한다. 스크립트가 서명본의 체크섬을 확인하고 그 번들에서 만든 APK를 설치한다. 미서명 번들의 사전 검수에는 기존대로 `"$store"`를 넘긴다.
+2. 3절의 오프라인 저장·강제 종료 검사를 하고, **검수에 사용한 바로 그 `Linkman-play.aab`**를 **Play Console → 링크맨 → 테스트 및 출시 → 테스트 → 내부 테스트 → 새 버전 만들기**에 업로드한다. 패키지·버전 코드와 테스터 목록을 확인한 뒤 내부 트랙에 출시한다.
+3. 테스트 참여 링크로 설치하고 기기·버전·검수 결과를 기록한다. bundletool이 만든 로컬 테스트 APK와 Google Play가 서명한 설치본은 서명자가 다를 수 있다. [Google Play 내부 테스트](https://support.google.com/googleplay/android-developer/answer/9845334?hl=ko)
 
 ### iOS → TestFlight 내부 테스트
 
-실물 기기 없이 App Store 배포 서명을 준비하려면 4절의 `store-check` 폴더를 사용한다. Xcode에 배포 팀 계정이 로그인되어 있어야 한다. 아래 명령은 기존 아카이브에서 IPA를 내보내고 번들 ID, 배포 프로파일, 앱 버전·빌드 번호와 서명을 검증한다. 결과는 로컬에 저장된다.
+Xcode의 **Settings → Accounts**에 링크맨 배포 팀 계정이 로그인되어 있어야 한다. 앞에서 검수한 전체 SHA와 4절의 원격 Release 빌드 폴더를 사용한다. 로컬 서명 확인만 할 때는 아래 명령의 `--upload`를 생략한다.
 
 ```bash
-LINKMAN_TEAM_ID=HGN9PV77SL LINKMAN_BUNDLE_ID=com.clydeyoonjae.linkman \
-  ./scripts/export-app-store.sh "$store"
+export LINKMAN_TEAM_ID=HGN9PV77SL
+export LINKMAN_BUNDLE_ID=com.clydeyoonjae.linkman
+export LINKMAN_EXPECTED_COMMIT="$(cat "$run/commit.txt")"
+./scripts/export-app-store.sh "$store" --upload
 ```
 
-검수한 IPA는 Transporter에서 앱과 팀을 확인한 후 TestFlight로 전송할 수 있다. Xcode Organizer로 진행하는 경우에는 다음 절차를 사용한다.
+스크립트가 IPA의 서명·배포 프로파일·번들 ID·버전·웹 리소스를 검증한다. 업로드 모드에서는 아카이브의 출처와 커밋도 확인한 뒤 **같은 아카이브**를 Xcode로 전송하고 IPA 옆에 `upload.log`를 남긴다. 업로드 결과가 불분명하면 **TestFlight → iOS 빌드 → 빌드 업로드**에서 그 번호의 처리 상태를 먼저 확인한다. [Apple 빌드 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
 
-1. **Xcode → Settings → Accounts**에서 배포 팀을 확인하고 **App Store Connect → 앱 → 링크맨 → TestFlight**에서 사용한 빌드 번호를 확인한다. 업로드할 계정에는 해당 앱에 접근 가능한 Account Holder, Admin, App Manager 또는 Developer 권한이 필요하다. 자동 서명은 그 팀의 인증서·프로파일 접근 권한도 필요하다. [Apple 빌드 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
-2. 확인한 Team ID를 `LINKMAN_TEAM_ID`, Bundle ID를 `LINKMAN_BUNDLE_ID`에 설정한다. `LINKMAN_EXPECTED_COMMIT`은 검수한 커밋 전체 SHA로 둔다. `./scripts/build-main.sh ios-distribution`은 원격 커밋과 Release Bundle ID를 대조하고 로컬 서명 설정으로 아카이브를 만든다. 코드 서명과 내장 프로파일을 확인하면 `Linkman-signed.xcarchive.zip`이 생긴다. 프로파일 오류가 나면 Xcode에서 같은 팀의 **Signing & Capabilities → Automatically manage signing**과 앱 ID 권한을 확인한다.
-3. 서명 빌드 폴더에서 `ditto -x -k Linkman-signed.xcarchive.zip . && open Linkman.xcarchive`로 Organizer를 연다. **Validate App** 결과를 확인하고 **Distribute App → App Store Connect → Upload**로 전송한다. 실제 전송 화면의 앱·팀·버전·빌드 번호를 기록한다. 아카이브에 사용한 서명과 업로드 때 적용되는 배포 서명은 별도로 확인한다.
-4. **App Store Connect → 링크맨 → TestFlight**에서 처리된 빌드를 확인한다. 수출 규정 질문 등 콘솔에 표시되는 항목을 처리하고 **내부 테스트 → 해당 그룹**에 빌드를 연결한다. 실물 iPhone에서 TestFlight로 설치한 버전·빌드와 검수 결과를 남긴다. [Apple 내부 테스터](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+1. **App Store Connect → 링크맨 → TestFlight → iOS 빌드**에서 처리된 버전·빌드 번호를 선택한다. 한국어 테스트 내용을 입력하고 수출 규정 질문이 표시되면 이번 빌드의 실제 구현에 맞춰 답한다.
+2. 빌드의 **테스트 정보 → 그룹 추가**에서 기존 내부 그룹 **본인 iPhone 테스트**에 연결한다. 그룹의 **빌드** 탭에서 선택한 번호와 **테스트 중** 상태를 확인한다.
+3. 이미 설치한 테스터는 iPhone의 **TestFlight → 링크맨 → 업데이트**에서 새 번호를 확인한다. 처음 참여하는 테스터만 새 초대가 필요하다. 초대가 필요하면 가장 최근 메일을 아이폰에서 직접 열고, 설치 여부는 기기에서 확인한다. 메일 발송 응답과 실물 설치 결과는 별도로 기록한다. [Apple 내부 테스터](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
 
 ### 정식 공개 출시
 

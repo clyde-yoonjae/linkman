@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then echo "Usage: $0 RELEASE_BUILD_DIRECTORY" >&2; exit 2; fi
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && $2 != --upload ) ]]; then
+  echo "Usage: $0 RELEASE_BUILD_DIRECTORY [--upload]" >&2
+  exit 2
+fi
 : "${LINKMAN_TEAM_ID:?Set the Apple team ID for Linkman}"
 : "${LINKMAN_BUNDLE_ID:?Set the App Store Connect bundle ID}"
 cd "$1"
 grep -Eq '^[0-9a-f]{64}  Linkman-unsigned\.xcarchive\.zip$' SHA256SUMS
 shasum -a 256 -c SHA256SUMS
+if [[ ${2:-} == --upload ]]; then
+  : "${LINKMAN_EXPECTED_COMMIT:?Set the full SHA recorded in the tested build directory}"
+  for file in commit.txt source.txt; do
+    grep -Fqx "$(shasum -a 256 "$file")" SHA256SUMS
+  done
+  if [[ $(cat source.txt) != refs/remotes/origin/main ||
+        $(cat commit.txt) != "$LINKMAN_EXPECTED_COMMIT" ]]; then
+    echo "Upload requires an origin/main archive matching the tested commit." >&2
+    exit 1
+  fi
+fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/linkman-export.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 ditto -x -k Linkman-unsigned.xcarchive.zip "$work"
@@ -35,9 +49,16 @@ fi
 for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
   [[ $("$plist" -c "Print $key" "$signed/Info.plist") == $("$plist" -c "Print $key" "$app/Info.plist") ]]
 done
-cmp "$app/public/app.js" "$signed/public/app.js"
+diff -qr "$app/public" "$signed/public"
 out=$(mktemp -d "$PWD/app-store.XXXXXX")
 cp "$work/export/App.ipa" "$out/Linkman.ipa"
 cp commit.txt "$out/"
 (cd "$out" && shasum -a 256 Linkman.ipa commit.txt > SHA256SUMS)
 echo "App Store IPA: $out/Linkman.ipa"
+if [[ ${2:-} == --upload ]]; then
+  plutil -replace destination -string upload "$options"
+  xcodebuild -exportArchive -archivePath "$work/Linkman.xcarchive" \
+    -exportOptionsPlist "$options" -exportPath "$work/upload" -allowProvisioningUpdates \
+    2>&1 | tee "$out/upload.log"
+  echo "App Store Connect upload complete. Check build processing in TestFlight."
+fi
